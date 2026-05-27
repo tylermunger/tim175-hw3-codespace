@@ -1,0 +1,24 @@
+{
+  "name": "TIM175 HW3",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "16gb",
+    "storage": "32gb"
+  },
+  "forwardPorts": [3000, 5000, 8080, 9090],
+  "portsAttributes": {
+    "3000": { "label": "Grafana" },
+    "5000": { "label": "Slate portal" },
+    "8080": { "label": "Attack simulator" },
+    "9090": { "label": "Prometheus" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-azuretools.vscode-docker"]
+    }
+  }
+}

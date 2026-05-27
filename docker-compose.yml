@@ -1,0 +1,91 @@
+# HW3 - Slate audit-tool stack.
+# `docker compose up -d` brings up seven services. See the HW3 Setup Guide for the walkthrough.
+# The `name:` below fixes the project name, so the stack comes up as "tim175-hw3"
+# regardless of the folder you saved this file in.
+name: tim175-hw3
+
+services:
+  # ============================================================
+  # The service under audit: the Slate portal and its data stores
+  # ============================================================
+
+  slate-portal:
+    image: tylermunger/tim175:hw3-slate-portal
+    container_name: slate-portal
+    # The Slate web app (Python/Flask): course pages, login, and /metrics.
+    ports:
+      - "5000:5000"
+    depends_on:
+      slate-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  slate-postgres:
+    image: tylermunger/tim175:hw3-slate-postgres
+    container_name: slate-postgres
+    # The portal's database. 9187 is the postgres_exporter metrics endpoint
+    # Prometheus scrapes; exposed on the internal Docker network only, not the host.
+    expose:
+      - "9187"
+
+  redis:
+    image: tylermunger/tim175:hw1-redis
+    container_name: redis
+    # Session cache (reused from HW1).
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # ============================================================
+  # The audit tool: metrics collection and dashboards
+  # ============================================================
+
+  prometheus:
+    image: tylermunger/tim175:hw3-prometheus
+    container_name: prometheus
+    # Scrapes the portal, the database, and the attack simulator. Stores metrics only;
+    # alerting is handled by Grafana, not Prometheus, in this stack.
+    ports:
+      - "9090:9090"
+    depends_on:
+      slate-portal:
+        condition: service_healthy
+
+  grafana:
+    image: tylermunger/tim175:hw3-slate-grafana
+    container_name: grafana
+    # Provisioned with the "Slate Portal Overview" dashboard and the three shipped
+    # alert rules (Alerting > Alert rules > Slate). Anonymous viewer enabled;
+    # admin / admin to log in for the Extra Credit.
+    ports:
+      - "3000:3000"
+    depends_on:
+      prometheus:
+        condition: service_started
+
+  # ============================================================
+  # Traffic replayers: one benign, one adversarial
+  # ============================================================
+
+  attack-simulator:
+    image: tylermunger/tim175:hw3-attack-simulator
+    container_name: attack-simulator
+    # Replays the three attack patterns on demand. Console at :8080.
+    ports:
+      - "8080:8080"
+    depends_on:
+      slate-portal:
+        condition: service_healthy
+
+  traffic-generator:
+    image: tylermunger/tim175:hw3-traffic-generator
+    container_name: traffic-generator
+    # Drives a steady stream of normal user activity so the dashboard reflects a
+    # live system, not an idle one. Runs on its own; nothing to configure.
+    depends_on:
+      slate-portal:
+        condition: service_healthy
